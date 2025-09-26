@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Wedding Seating Chart</title>
+  <style>
+    body {
+      font-family: "Segoe UI", "Helvetica Neue", sans-serif;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      height: 100vh;
+      overflow: hidden;
+      background: radial-gradient(circle at top left, #fff8f0, #f7e6d4);
+    }
+
+    #controls {
+      width: 260px;
+      padding: 20px;
+      background: rgba(255, 255, 255, 0.85);
+      border-right: 1px solid rgba(180, 160, 140, 0.4);
+      box-shadow: 4px 0 12px rgba(0,0,0,0.15);
+      backdrop-filter: blur(6px);
+      z-index: 2;
+    }
+
+    #canvas {
+      flex: 1;
+      position: relative;
+      background: repeating-linear-gradient(
+        45deg,
+        #fffdf9,
+        #fffdf9 20px,
+        #fff7f0 20px,
+        #fff7f0 40px
+      );
+      border-left: 2px solid #e0d5c6;
+      overflow: hidden;
+    }
+
+    h2 {
+      margin-top: 0;
+      font-family: "Georgia", serif;
+      font-size: 22px;
+      text-align: center;
+      color: #5a3821;
+      font-weight: normal;
+    }
+
+    .table {
+      width: 150px;
+      height: 150px;
+      border-radius: 50%;
+      background: linear-gradient(145deg, #f7d9c4, #eac3a6);
+      border: 3px solid #c69c72;
+      position: absolute;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      cursor: grab;
+      touch-action: none;
+      box-shadow:
+        0 6px 12px rgba(0,0,0,0.25),
+        inset 2px 2px 6px rgba(255,255,255,0.7),
+        inset -2px -2px 6px rgba(0,0,0,0.1);
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .table:hover {
+      transform: scale(1.08);
+      box-shadow:
+        0 10px 18px rgba(0,0,0,0.3),
+        inset 2px 2px 6px rgba(255,255,255,0.8),
+        inset -2px -2px 6px rgba(0,0,0,0.15);
+    }
+
+    .seat {
+      width: 35px;
+      height: 35px;
+      background: #ffe5d1;
+      border: 1px solid #c69c72;
+      border-radius: 50%;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      font-size: 10px;
+      text-align: center;
+      position: absolute;
+      cursor: pointer;
+    }
+
+    .stage {
+      width: 300px;
+      height: 100px;
+      background: linear-gradient(135deg, #d4a373, #b5835a);
+      border: 3px solid #8c5e3c;
+      position: absolute;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      color: white;
+      font-weight: bold;
+      font-size: 18px;
+      cursor: grab;
+      touch-action: none;
+      box-shadow: 0 6px 12px rgba(0,0,0,0.3);
+      border-radius: 6px;
+      transition: transform 0.2s ease;
+    }
+
+    button {
+      display: block;
+      margin-bottom: 12px;
+      width: 100%;
+      padding: 12px;
+      border: none;
+      background: linear-gradient(to bottom, #d4a373, #b5835a);
+      color: white;
+      border-radius: 10px;
+      cursor: pointer;
+      font-size: 15px;
+      font-weight: bold;
+      letter-spacing: 0.5px;
+      box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    button:hover {
+      background: linear-gradient(to bottom, #c89162, #a46a3d);
+      transform: translateY(-2px);
+      box-shadow: 0 6px 14px rgba(0,0,0,0.25);
+    }
+
+    input {
+      width: 100%;
+      padding: 10px;
+      margin-bottom: 12px;
+      border-radius: 8px;
+      border: 1px solid #c9b7a7;
+      font-size: 14px;
+      box-shadow: inset 1px 1px 3px rgba(0,0,0,0.1);
+    }
+  </style>
+</head>
+<body>
+  <div id="controls">
+    <h2>Seating Chart</h2>
+    <button onclick="addTable()">➕ Add Table</button>
+    <button onclick="removeTable()">🗑 Remove Table</button>
+    <button onclick="addStage()">🎤 Add Stage</button>
+    <input type="text" id="guestName" placeholder="Guest Name">
+    <button onclick="assignGuest()">👤 Add Guest to Seat</button>
+    <button onclick="rotateSelected()">🔄 Rotate Selected</button>
+    <!-- Switch to row seating -->
+    <button onclick="goToRowSeating()">➡ Switch to Row Seating</button>
+  </div>
+
+  <div id="canvas"></div>
+
+  <script>
+    let tableCount = 0;
+    let selectedElement = null;
+    const seatCount = 6;
+
+    function addTable() {
+      tableCount++;
+      const table = document.createElement("div");
+      table.className = "table";
+      table.style.left = "100px";
+      table.style.top = "100px";
+      table.dataset.rotation = 0;
+      makeDraggable(table);
+
+      // Add seats
+      for (let i = 0; i < seatCount; i++) {
+        const seat = document.createElement("div");
+        seat.className = "seat";
+        seat.textContent = "";
+        const angle = (i / seatCount) * 2 * Math.PI;
+        const radius = 65;
+        seat.style.left = `${65 + radius * Math.cos(angle) - 17.5}px`;
+        seat.style.top = `${65 + radius * Math.sin(angle) - 17.5}px`;
+        seat.addEventListener("click", (e) => {
+          e.stopPropagation();
+          selectedElement = seat;
+          highlightSelected(seat);
+        });
+        table.appendChild(seat);
+      }
+
+      table.addEventListener("click", () => selectElement(table));
+      document.getElementById("canvas").appendChild(table);
+    }
+
+    function highlightSelected(el) {
+      document.querySelectorAll(".seat").forEach(s => s.style.outline = "none");
+      el.style.outline = "2px solid #5a3821";
+    }
+
+    function addStage() {
+      const stage = document.createElement("div");
+      stage.className = "stage";
+      stage.innerText = "Stage";
+      stage.style.left = "50px";
+      stage.style.top = "20px";
+      stage.dataset.rotation = 0;
+      makeDraggable(stage);
+      stage.addEventListener("click", () => selectElement(stage));
+      document.getElementById("canvas").appendChild(stage);
+    }
+
+    function makeDraggable(el) {
+      let offsetX, offsetY;
+      el.addEventListener("mousedown", startDrag);
+      el.addEventListener("touchstart", startDrag);
+
+      function startDrag(e) {
+        e.stopPropagation();
+        const rect = el.getBoundingClientRect();
+        offsetX = (e.touches ? e.touches[0].clientX : e.clientX) - rect.left;
+        offsetY = (e.touches ? e.touches[0].clientY : e.clientY) - rect.top;
+        document.addEventListener("mousemove", drag);
+        document.addEventListener("mouseup", endDrag);
+        document.addEventListener("touchmove", drag);
+        document.addEventListener("touchend", endDrag);
+      }
+
+      function drag(e) {
+        const canvas = document.getElementById("canvas");
+        const x = (e.touches ? e.touches[0].clientX : e.clientX) - canvas.offsetLeft - offsetX;
+        const y = (e.touches ? e.touches[0].clientY : e.clientY) - canvas.offsetTop - offsetY;
+        el.style.left = x + "px";
+        el.style.top = y + "px";
+      }
+
+      function endDrag() {
+        document.removeEventListener("mousemove", drag);
+        document.removeEventListener("mouseup", endDrag);
+        document.removeEventListener("touchmove", drag);
+        document.removeEventListener("touchend", endDrag);
+      }
+    }
+
+    function selectElement(el) {
+      if (selectedElement && (selectedElement.classList.contains('table') || selectedElement.classList.contains('stage'))) {
+        selectedElement.style.outline = "none";
+      }
+      selectedElement = el;
+      if(el.classList.contains('table') || el.classList.contains('stage')) {
+        el.style.outline = "3px solid #5a3821";
+      }
+    }
+
+    function removeTable() {
+      if (selectedElement && selectedElement.classList.contains('table')) {
+        selectedElement.remove();
+        selectedElement = null;
+      } else {
+        alert("Select a table to remove.");
+      }
+    }
+
+    function assignGuest() {
+      const name = document.getElementById("guestName").value.trim();
+      if (!name) return;
+      if (selectedElement && selectedElement.classList.contains('seat')) {
+        selectedElement.textContent = name;
+        document.getElementById("guestName").value = "";
+      } else {
+        alert("Select a seat to assign guest.");
+      }
+    }
+
+    function rotateSelected() {
+      if(selectedElement) {
+        let current = parseInt(selectedElement.dataset.rotation) || 0;
+        current += 15;
+        selectedElement.dataset.rotation = current;
+        selectedElement.style.transform = `rotate(${current}deg)`;
+      } else {
+        alert("Select a table, stage, or seat to rotate.");
+      }
+    }
+
+    // Switch to row seating
+    function goToRowSeating() {
+      window.location.href = "row.html";
+    }
+  </script>
+</body>
+</html>
